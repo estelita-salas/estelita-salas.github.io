@@ -347,5 +347,88 @@ document.querySelectorAll(".navlink").forEach(l=>l.addEventListener("click",()=>
 setInterval(renderSlots,60000);
 checkAdminLink();
 </script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+(function(){
+if(!window.firebase){submitBooking=()=>alert("Sin conexión. Recarga la página para reservar.");return}
+firebase.initializeApp({apiKey:"AIzaSyCMPdQFDpbZ-PZ_W2SQDc14CgQBlEmlMng",authDomain:"elegantpi.firebaseapp.com",projectId:"elegantpi",storageBucket:"elegantpi.firebasestorage.app",messagingSenderId:"829871846734",appId:"1:829871846734:web:28d1a0fd6a39f3ab0a9a1f"});
+const db=firebase.firestore(),auth=firebase.auth(),ADMIN="jhonatansantamariasalas91@gmail.com",negocio=db.collection("negocio");
+const isAdmin=()=>auth.currentUser?.email===ADMIN, $=id=>document.getElementById(id);
+let busy=[],known=new Set(),ready=false,timer=null,unsub=null,queue=Promise.resolve();
+bookings=[];
+loadBookings=()=>bookings; saveBookings=()=>{};
+const fail=e=>{console.error(e);alert("No se pudo guardar en la nube. Revisa tu internet. ("+(e.code||e.message)+")")};
+function eachImage(c,fn){["logo","heroBg","pageBg"].forEach(k=>c[k]&&(c[k]=fn(c[k])));c.services.forEach(s=>s.image=fn(s.image));c.barbers.forEach(b=>b.photo=fn(b.photo))}
+function hash(t){let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))>>>0;return "img_"+h.toString(36)+"_"+t.length}
+async function push(){
+ let c=clone(config),used=new Map();delete c.pin;delete c.user;
+ eachImage(c,v=>{if(!String(v).startsWith("data:"))return v;let id=hash(v);used.set(id,v);return "ref:"+id});
+ for(const [id,d] of used)if(!known.has(id)){await negocio.doc(id).set({d});known.add(id)}
+ await negocio.doc("config").set({json:JSON.stringify(c)});
+ for(const id of [...known])if(!used.has(id)){known.delete(id);await negocio.doc(id).delete()}
+ toast("Publicado para tus clientes");
+}
+const publish=()=>queue=queue.then(push).catch(fail);
+saveConfig=function(){
+ try{localStorage.setItem("elegantpi_config_v7",JSON.stringify(config))}catch(e){}
+ if(isAdmin()){if(!ready){alert("Aún no hay conexión con la nube. Inténtalo en unos segundos.");return false}clearTimeout(timer);timer=setTimeout(()=>{timer=null;publish()},700)}
+ return true};
+negocio.onSnapshot({includeMetadataChanges:true},snap=>{
+ let docs={};snap.forEach(d=>docs[d.id]=d.data());
+ Object.keys(docs).forEach(id=>id.startsWith("img_")&&known.add(id));
+ if(!snap.metadata.fromCache)ready=true;
+ if(!docs.config||timer||snap.metadata.hasPendingWrites)return;
+ let c={...clone(DEFAULTS),...JSON.parse(docs.config.json)},missing=false;
+ eachImage(c,v=>{if(!String(v).startsWith("ref:"))return v;let d=docs[v.slice(4)];if(!d)missing=true;return d?d.d:v});
+ if(missing||JSON.stringify(c)===JSON.stringify(config))return;
+ config=c;try{localStorage.setItem("elegantpi_config_v7",JSON.stringify(c))}catch(e){}
+ if(!config.services.some(s=>s.id===selected.serviceId))selected.serviceId=config.services[0]?.id||"";
+ if(!config.barbers.some(b=>b.id===selected.barberId))selected.barberId=config.barbers[0]?.id||"";
+ if($("adminView").classList.contains("hidden"))initClient();
+},e=>console.error(e));
+db.collection("ocupados").where("date",">=",dateISO(0)).onSnapshot(s=>{busy=s.docs.map(d=>d.data());renderSlots()},e=>console.error(e));
+isSlotTaken=function(time,date=selected.date,barberId=selected.barberId){let same=busy.filter(b=>b.date===date&&b.time===time),total=Math.max(1,config.barbers.filter(x=>x.id!=="cualquiera").length);return same.length>=total||(barberId!=="cualquiera"&&same.some(b=>b.barberId===barberId))};
+let sending=false;
+submitBooking=async function(){
+ if(sending)return;
+ let s=service(),b=config.barbers.find(x=>x.id===selected.barberId),name=$("clientName").value.trim(),phone=$("clientPhone").value.trim(),date=selected.date,time=selected.time;
+ if(!s)return alert("Selecciona un servicio.");
+ if(!b)return alert("Selecciona un barbero.");
+ if(!name)return alert("Escribe tu nombre para registrar la reserva.");
+ if(!date||date<dateISO(0))return alert("Selecciona una fecha válida.");
+ if(!time)return alert("Selecciona un horario disponible.");
+ if(!navigator.onLine)return alert("No tienes conexión a internet.");
+ if(isPast(time)||isSlotTaken(time)){renderSlots();return alert("Ese horario acaba de ocuparse. Elige otro.")}
+ let who=b.id!=="cualquiera"?b.id:(config.barbers.find(x=>x.id!=="cualquiera"&&!busy.some(o=>o.date===date&&o.time===time&&o.barberId===x.id))?.id||"cualquiera");
+ let id="EP-"+Date.now()+"-"+Math.floor(Math.random()*1000),lock=`${date}_${time}_${who}`;
+ let booking={id,lock,name,phone,serviceId:s.id,serviceName:s.name,price:Number(s.price),barberId:b.id,barberName:b.name,date,time,status:"Pendiente",createdAt:new Date().toISOString()};
+ let batch=db.batch();batch.set(db.collection("reservas").doc(id),booking);batch.set(db.collection("ocupados").doc(lock),{date,time,barberId:who});
+ sending=true;
+ try{await Promise.race([batch.commit(),new Promise((_,no)=>setTimeout(()=>no({code:"timeout"}),20000))])}
+ catch(e){return alert(e.code==="permission-denied"?"Ese horario acaba de ocuparse. Elige otro.":"No pudimos confirmar el envío. Escríbenos por WhatsApp antes de reintentar.")}
+ finally{sending=false}
+ selected.time="";renderSlots();$("clientName").value="";$("clientPhone").value="";
+ let msg=`Hola, quiero confirmar mi reserva ${id}.\nNombre: ${name}${phone?"\nCelular: "+phone:""}\nServicio: ${s.name}\nBarbero: ${b.name}\nFecha: ${fmtDate(date)}\nHora: ${time}`;
+ $("doneCode").textContent="Código: "+id;$("doneWhats").href=whatsUrl(msg);$("doneModal").classList.remove("hidden");
+};
+function repaint(){if($("adminView").classList.contains("hidden"))return;renderDashboard();renderBookings()}
+auth.onAuthStateChanged(async()=>{
+ if(unsub){unsub();unsub=null}
+ if(!isAdmin()){bookings=[];return}
+ unsub=db.collection("reservas").onSnapshot(s=>{bookings=s.docs.map(d=>d.data()).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));repaint()},fail);
+ try{let d=await negocio.doc("config").get({source:"server"});if(!d.exists){ready=true;publish()}}catch(e){console.error(e)}
+});
+changeBooking=function(id,status){let b=bookings.find(x=>x.id===id);if(!b)return;let batch=db.batch();batch.update(db.collection("reservas").doc(id),{status});if(status==="Cancelada"&&b.lock)batch.delete(db.collection("ocupados").doc(b.lock));batch.commit().then(()=>toast("Reserva actualizada: "+status),fail)};
+deleteBooking=function(id){let b=bookings.find(x=>x.id===id);if(!b||!confirm("¿Eliminar esta reserva definitivamente?"))return;let batch=db.batch();batch.delete(db.collection("reservas").doc(id));if(b.lock&&b.status!=="Cancelada")batch.delete(db.collection("ocupados").doc(b.lock));batch.commit().then(()=>toast("Reserva eliminada"),fail)};
+restoreDemo=function(){if(!confirm("Se restaurará el diseño de fábrica para todos. Las reservas no se borran. ¿Continuar?"))return;config=clone(DEFAULTS);saveConfig();renderSettings();initClient()};
+login=function(){auth.signInWithEmailAndPassword($("userInput").value.trim(),$("pinInput").value).then(()=>{if(isAdmin())enterAdmin();else{auth.signOut();$("pinError").classList.remove("hidden")}},()=>$("pinError").classList.remove("hidden"))};
+const fingerprint=loginBio,open_=enterAdmin;
+loginBio=async function(){await auth.authStateReady();if(!isAdmin())return alert("Primero ingresa una vez con tu correo y contraseña.");await fingerprint()};
+$("userInput").type="email";$("userInput").placeholder="Correo";
+["cfgUser","cfgPin"].forEach(id=>$(id).parentElement.classList.add("hidden"));
+})();
+</script>
 </body>
 </html>
