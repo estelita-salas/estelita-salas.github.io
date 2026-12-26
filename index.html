@@ -129,7 +129,7 @@ header.sticky.oculto{transform:translateY(-100%);opacity:0;pointer-events:none}
           <div class="grid grid-cols-2 gap-2"><button id="dayToday" class="btn blue text-sm" onclick="setDay(0)">Hoy</button><button id="dayTomorrow" class="btn btn-outline text-sm" onclick="setDay(1)">Mañana</button></div>
           <div class="mt-2"><input id="customDate" type="date" class="field text-sm" onchange="setCustomDate(this.value)"></div>
         </div>
-        <div class="mt-4"><div class="flex justify-between mb-2"><label class="mini muted">Horarios disponibles</label><span id="dateLabel" class="mini text-blue-300"></span></div><div id="slotList" class="grid grid-cols-3 gap-2"></div><p class="mini muted mt-2">Los horarios ocupados aparecen bloqueados.</p></div>
+        <div class="mt-4"><div class="flex justify-between mb-2"><label class="mini muted">Horarios disponibles</label><span id="dateLabel" class="mini text-blue-300"></span></div><div id="slotList" class="grid grid-cols-3 gap-2"></div><p class="mini muted mt-2">Las horas ocupadas o que ya pasaron aparecen bloqueadas.</p></div>
         <div class="divider my-4"></div>
         <div class="flex justify-between items-center"><span class="text-sm muted">Total del servicio</span><strong id="bookingPrice" class="text-2xl display text-blue-300">S/ 0.00</strong></div>
         <div id="bookingSummary" class="text-xs text-slate-300 mt-2">Selecciona un servicio para comenzar.</div>
@@ -158,7 +158,7 @@ header.sticky.oculto{transform:translateY(-100%);opacity:0;pointer-events:none}
  <section id="tab-dashboard" class="admin-section">
   <div class="flex justify-between items-end mb-4"><div><p class="tag text-blue-300">VISTA GENERAL</p><h2 class="section-title">RESUMEN DEL NEGOCIO</h2></div><span class="mini muted" id="todayLabel"></span></div>
   <div class="grid grid-cols-2 admin-grid gap-3 mb-5">
-   <div class="admin-stat"><p class="mini muted">Reservas registradas</p><strong id="statTotal">0</strong><p class="mini text-blue-300">En este dispositivo</p></div>
+   <div class="admin-stat"><p class="mini muted">Reservas registradas</p><strong id="statTotal">0</strong><p class="mini text-blue-300">En la nube</p></div>
    <div class="admin-stat"><p class="mini muted">Pendientes</p><strong id="statPending">0</strong><p class="mini text-amber-300">Por confirmar</p></div>
    <div class="admin-stat"><p class="mini muted">Confirmadas</p><strong id="statConfirmed">0</strong><p class="mini text-emerald-300">Citas aceptadas</p></div>
    <div class="admin-stat"><p class="mini muted">Ingresos estimados</p><strong id="statRevenue">S/ 0</strong><p class="mini text-blue-300">Citas completadas</p></div>
@@ -204,7 +204,7 @@ header.sticky.oculto{transform:translateY(-100%);opacity:0;pointer-events:none}
    <div id="hoursAdmin" class="grid grid-cols-3 sm:grid-cols-4 gap-2"></div>
    <div class="flex gap-2"><input id="newHour" class="field" placeholder="Ej. 09:00 AM"><button onclick="addHour()" class="btn btn-outline">＋</button></div>
   </div>
-  <div class="panel p-4 mt-3"><h3 class="font-bold mb-2">Datos y respaldo</h3><p class="mini muted mb-3">Los datos se guardan en el almacenamiento local de este navegador. Descarga una copia de seguridad periódicamente.</p><div class="flex flex-wrap gap-2"><button onclick="backupData()" class="btn btn-outline text-xs">Descargar respaldo</button><button onclick="restoreDemo()" class="btn btn-outline text-xs">Restaurar demo</button></div></div>
+  <div class="panel p-4 mt-3"><h3 class="font-bold mb-2">Datos y respaldo</h3><p class="mini muted mb-3">Tu configuración y las reservas se guardan en la nube (Firebase). Descarga una copia de seguridad periódicamente.</p><div class="flex flex-wrap gap-2"><button onclick="backupData()" class="btn btn-outline text-xs">Descargar respaldo</button><button onclick="restoreDemo()" class="btn btn-outline text-xs">Restaurar demo</button></div></div>
  </section>
 </main>
 </div>
