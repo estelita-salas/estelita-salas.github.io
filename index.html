@@ -54,8 +54,8 @@ body.has-bg::before{content:"";position:fixed;top:0;left:0;width:100%;height:100
 .panel,.service-card,.barber-card,.admin-card,.admin-stat{background:rgba(16,28,46,.15)!important;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);text-shadow:0 1px 4px #000}
 .service-card.selected,.barber-card.selected{background:rgba(24,52,82,.32)!important}
 #serviceSearch{margin-bottom:10px;background:rgba(9,19,33,.6);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
-#clientHeader{transition:transform .45s ease,opacity .45s ease}
-#clientHeader.oculto{transform:translateY(-100%);opacity:0;pointer-events:none}
+header.sticky{transition:transform .45s ease,opacity .45s ease}
+header.sticky.oculto{transform:translateY(-100%);opacity:0;pointer-events:none}
 </style>
 </head>
 <body>
@@ -432,6 +432,38 @@ $("userInput").type="email";$("userInput").placeholder="Correo";
 ["cfgUser","cfgPin"].forEach(id=>$(id).parentElement.classList.add("hidden"));
 })();
 </script>
-<script>{let antes=0;addEventListener("scroll",()=>{let y=Math.max(scrollY,0);if(Math.abs(y-antes)<8)return;document.getElementById("clientHeader").classList.toggle("oculto",y>antes&&y>90);antes=y},{passive:true})}</script>
+<script>{let antes=0;addEventListener("scroll",()=>{let y=Math.max(scrollY,0);if(Math.abs(y-antes)<8)return;document.querySelectorAll("header.sticky").forEach(h=>h.classList.toggle("oculto",y>antes&&y>90));antes=y},{passive:true})}</script>
+<script>
+(function(){
+const $=id=>document.getElementById(id),abierto=id=>!$(id).classList.contains("hidden"),modales=["serviceModal","loginModal","doneModal"];
+const capas=()=>[...(abierto("adminView")?["adminView"]:[]),...modales.filter(abierto)];
+let puestas=0,volviendo=false;
+function sincronizar(){
+ if(volviendo)return;
+ let n=capas().length;
+ while(puestas<n)history.pushState({capa:++puestas},"");
+ if(n<puestas){let pasos=puestas-n;puestas=n;volviendo=true;history.go(-pasos)}
+}
+addEventListener("popstate",e=>{
+ if(volviendo){volviendo=false;return sincronizar()}
+ let destino=e.state?.capa||0,c=capas();
+ while(c.length>destino){let id=c.pop();if(id==="adminView")backToClient();else $(id).classList.add("hidden")}
+ puestas=c.length;
+});
+const vigia=new MutationObserver(sincronizar);
+["adminView",...modales].forEach(id=>vigia.observe($(id),{attributes:true,attributeFilter:["class"]}));
+let x=0,y=0,vale=false;
+$("adminView").addEventListener("touchstart",e=>{let t=e.touches[0];x=t.clientX;y=t.clientY;vale=e.touches.length===1&&x>25&&x<innerWidth-25&&!e.target.closest("input,textarea,select");
+ for(let el=e.target;vale&&el&&el!==$("adminView");el=el.parentElement)if(el.scrollWidth>el.clientWidth+5&&/auto|scroll/.test(getComputedStyle(el).overflowX))vale=false},{passive:true});
+$("adminView").addEventListener("touchend",e=>{
+ if(!vale||modales.some(abierto))return;
+ let t=e.changedTouches[0],dx=t.clientX-x,dy=t.clientY-y;
+ if(Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*1.5)return;
+ let tabs=[...document.querySelectorAll(".admin-tab")],i=tabs.findIndex(b=>b.classList.contains("active")),sig=tabs[i+(dx<0?1:-1)];
+ if(!sig)return;
+ showTab(sig.dataset.tab);scrollTo(0,0);document.querySelectorAll("header.sticky").forEach(h=>h.classList.remove("oculto"));sig.scrollIntoView({inline:"center",block:"nearest"});
+},{passive:true});
+})();
+</script>
 </body>
 </html>
