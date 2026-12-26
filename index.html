@@ -309,7 +309,7 @@ function paintBio(){document.getElementById("bioToggle").textContent=bioId()?"De
 async function toggleBio(){if(bioId()){localStorage.removeItem(BIO_KEY);paintBio();return toast("Huella desactivada")}
 if(!window.isSecureContext||!window.PublicKeyCredential)return alert("La huella solo funciona con el sistema subido a internet (enlace https) y en un navegador compatible, como Chrome.");
 try{let c=await navigator.credentials.create({publicKey:{challenge:rnd(),rp:{name:"Elegant PI"},user:{id:rnd(),name:config.user||"admin",displayName:"Administrador"},pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required"},timeout:60000}});localStorage.setItem(BIO_KEY,btoa(String.fromCharCode(...new Uint8Array(c.rawId))));paintBio();toast("Huella activada")}catch(e){alert("No se activó la huella. Revisa que tu celular tenga una registrada.")}}
-async function loginBio(){try{await navigator.credentials.get({publicKey:{challenge:rnd(),allowCredentials:[{type:"public-key",id:Uint8Array.from(atob(bioId()),x=>x.charCodeAt(0))}],userVerification:"required",timeout:60000}});enterAdmin()}catch(e){alert("No se pudo verificar la huella. Usa tu usuario y contraseña.")}}
+async function loginBio(){try{await navigator.credentials.get({publicKey:{challenge:rnd(),allowCredentials:[{type:"public-key",transports:["internal"],id:Uint8Array.from(atob(bioId()),x=>x.charCodeAt(0))}],userVerification:"required",timeout:60000}});enterAdmin()}catch(e){alert("No se pudo verificar la huella. Usa tu usuario y contraseña.")}}
 function checkAdminLink(){if(location.hash==="#admin"){document.getElementById("adminBtn").classList.remove("hidden");openLogin()}}
 window.addEventListener("hashchange",checkAdminLink);
 function backToClient(){document.getElementById("adminView").classList.add("hidden");document.getElementById("clientView").classList.remove("hidden");document.getElementById("clientHeader").classList.remove("hidden");initClient();window.scrollTo(0,0)}
@@ -424,8 +424,8 @@ changeBooking=function(id,status){let b=bookings.find(x=>x.id===id);if(!b)return
 deleteBooking=function(id){let b=bookings.find(x=>x.id===id);if(!b||!confirm("¿Eliminar esta reserva definitivamente?"))return;let batch=db.batch();batch.delete(db.collection("reservas").doc(id));if(b.lock&&b.status!=="Cancelada")batch.delete(db.collection("ocupados").doc(b.lock));batch.commit().then(()=>toast("Reserva eliminada"),fail)};
 restoreDemo=function(){if(!confirm("Se restaurará el diseño de fábrica para todos. Las reservas no se borran. ¿Continuar?"))return;config=clone(DEFAULTS);saveConfig();renderSettings();initClient()};
 login=function(){auth.signInWithEmailAndPassword($("userInput").value.trim(),$("pinInput").value).then(()=>{if(isAdmin())enterAdmin();else{auth.signOut();$("pinError").classList.remove("hidden")}},()=>$("pinError").classList.remove("hidden"))};
-const fingerprint=loginBio,open_=enterAdmin;
-loginBio=async function(){await auth.authStateReady();if(!isAdmin())return alert("Primero ingresa una vez con tu correo y contraseña.");await fingerprint()};
+const authReady=new Promise(done=>{const off=auth.onAuthStateChanged(()=>{done();setTimeout(()=>off&&off())})}),fingerprint=loginBio,open_=enterAdmin;
+loginBio=async function(){await authReady;if(!isAdmin())return alert("Primero ingresa una vez con tu correo y contraseña.");await fingerprint()};
 $("userInput").type="email";$("userInput").placeholder="Correo";
 ["cfgUser","cfgPin"].forEach(id=>$(id).parentElement.classList.add("hidden"));
 })();
